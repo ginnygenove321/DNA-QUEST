@@ -1,0 +1,2331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DNA Quest — Grade 10 Genetics Lab</title>
+<style>
+/* ============================================================
+   GLOBAL RESET & VARIABLES
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-deep:    #040d1a;
+  --bg-panel:   #071428;
+  --bg-card:    #0b1e3d;
+  --cyan:       #00e5ff;
+  --cyan-dim:   #00b4cc;
+  --purple:     #b040ff;
+  --purple-dim: #7a28c0;
+  --green:      #00ff88;
+  --red:        #ff3366;
+  --yellow:     #ffd600;
+  --white:      #e8f4ff;
+  --grey:       #4a6080;
+  --font-head:  'Courier New', Courier, monospace;
+  --font-body:  Georgia, 'Times New Roman', serif;
+  --glow-cyan:  0 0 10px #00e5ff88, 0 0 30px #00e5ff44;
+  --glow-purple:0 0 10px #b040ff88, 0 0 30px #b040ff44;
+  --glow-green: 0 0 10px #00ff8888, 0 0 30px #00ff8844;
+  --glow-red:   0 0 10px #ff336688, 0 0 30px #ff336644;
+  --radius:     12px;
+  --transition: 0.25s cubic-bezier(.4,0,.2,1);
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: var(--bg-deep);
+  color: var(--white);
+  font-family: var(--font-body);
+  overflow-x: hidden;
+}
+
+/* ============================================================
+   ANIMATED DNA BACKGROUND
+   ============================================================ */
+#dna-bg {
+  position: fixed; inset: 0; z-index: 0;
+  pointer-events: none; overflow: hidden;
+}
+.helix-strand {
+  position: absolute; top: 0;
+  width: 60px; height: 100vh;
+  opacity: 0.08;
+}
+.helix-strand svg { width: 100%; height: 100%; }
+
+/* Particle stars */
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--cyan);
+  animation: twinkle var(--dur, 3s) ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%,100% { opacity: 0.1; transform: scale(1); }
+  50%      { opacity: 0.6; transform: scale(1.4); }
+}
+
+/* ============================================================
+   MAIN APP CONTAINER
+   ============================================================ */
+#app {
+  position: relative; z-index: 1;
+  min-height: 100vh;
+  display: flex; flex-direction: column; align-items: center;
+}
+
+/* ============================================================
+   SCREENS (start, game, complete)
+   ============================================================ */
+.screen {
+  display: none;
+  width: 100%; max-width: 960px;
+  padding: 20px;
+  animation: fadeIn 0.5s ease;
+}
+.screen.active { display: flex; flex-direction: column; align-items: center; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ============================================================
+   START SCREEN
+   ============================================================ */
+#start-screen {
+  justify-content: center; min-height: 100vh;
+  text-align: center; gap: 24px;
+}
+.logo-helix {
+  width: 120px; height: 120px;
+  margin: 0 auto;
+  animation: spin-helix 8s linear infinite;
+}
+@keyframes spin-helix { to { transform: rotateY(360deg); } }
+
+.game-title {
+  font-family: var(--font-head);
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: 4px;
+  background: linear-gradient(135deg, var(--cyan), var(--purple));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-shadow: none;
+  filter: drop-shadow(0 0 20px #00e5ff66);
+}
+.game-subtitle {
+  font-family: var(--font-head);
+  font-size: 0.85rem;
+  letter-spacing: 6px;
+  color: var(--cyan-dim);
+  text-transform: uppercase;
+}
+.start-description {
+  max-width: 480px;
+  line-height: 1.7;
+  color: #8bafd0;
+  font-size: 1rem;
+}
+.level-preview {
+  display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+}
+.level-badge {
+  background: var(--bg-card);
+  border: 1px solid var(--grey);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-family: var(--font-head);
+  font-size: 0.72rem;
+  color: var(--cyan-dim);
+  letter-spacing: 1px;
+}
+
+/* ============================================================
+   BUTTONS
+   ============================================================ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 14px 36px;
+  border: none; border-radius: var(--radius);
+  font-family: var(--font-head);
+  font-size: 1rem; font-weight: 700;
+  letter-spacing: 2px; text-transform: uppercase;
+  cursor: pointer;
+  transition: var(--transition);
+  position: relative; overflow: hidden;
+  text-decoration: none;
+}
+.btn::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: rgba(255,255,255,0.08);
+  opacity: 0; transition: opacity 0.2s;
+}
+.btn:hover::after { opacity: 1; }
+.btn:active { transform: scale(0.97); }
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--cyan), var(--purple));
+  color: var(--bg-deep);
+  box-shadow: var(--glow-cyan);
+}
+.btn-secondary {
+  background: transparent;
+  border: 2px solid var(--cyan);
+  color: var(--cyan);
+}
+.btn-secondary:hover { box-shadow: var(--glow-cyan); }
+.btn-danger {
+  background: transparent;
+  border: 2px solid var(--red);
+  color: var(--red);
+}
+.btn-small {
+  padding: 8px 18px;
+  font-size: 0.78rem;
+}
+
+/* ============================================================
+   HUD (Header During Game)
+   ============================================================ */
+#game-hud {
+  width: 100%; max-width: 960px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 14px 20px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid #1a3060;
+  position: sticky; top: 0; z-index: 50;
+}
+.hud-section {
+  display: flex; align-items: center; gap: 8px;
+}
+.hud-label {
+  font-family: var(--font-head);
+  font-size: 0.65rem; letter-spacing: 2px;
+  color: var(--grey); text-transform: uppercase;
+}
+.hud-value {
+  font-family: var(--font-head);
+  font-size: 1rem; font-weight: 700;
+  color: var(--cyan);
+}
+.hud-sep { color: var(--grey); margin: 0 4px; }
+
+/* Progress Bar */
+#progress-bar-wrap {
+  flex: 1; min-width: 120px;
+  height: 8px; background: var(--bg-card);
+  border-radius: 99px; overflow: hidden;
+}
+#progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan), var(--purple));
+  border-radius: 99px;
+  transition: width 0.5s ease;
+  box-shadow: var(--glow-cyan);
+}
+
+/* Lives / Hearts */
+.lives-display { display: flex; gap: 4px; }
+.heart { font-size: 1.1rem; transition: var(--transition); }
+.heart.lost { opacity: 0.2; filter: grayscale(1); }
+
+/* Timer */
+#timer-display {
+  font-family: var(--font-head);
+  font-size: 1.1rem; font-weight: 700;
+  color: var(--yellow);
+  min-width: 50px; text-align: center;
+}
+#timer-display.urgent { color: var(--red); animation: pulse-red 0.5s ease-in-out infinite; }
+@keyframes pulse-red { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+/* XP Bar */
+#xp-bar-wrap {
+  width: 80px; height: 6px;
+  background: var(--bg-card); border-radius: 99px; overflow: hidden;
+}
+#xp-bar-fill {
+  height: 100%; background: var(--yellow);
+  border-radius: 99px; transition: width 0.4s ease;
+}
+
+/* ============================================================
+   GAME SCREEN
+   ============================================================ */
+#game-screen {
+  padding-top: 10px; gap: 16px;
+}
+
+/* Level Card */
+.level-card {
+  width: 100%;
+  background: var(--bg-panel);
+  border: 1px solid #1a3060;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.level-card-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid #1a3060;
+  background: linear-gradient(90deg, #071428, #0d1f40);
+}
+.level-number {
+  font-family: var(--font-head);
+  font-size: 0.7rem; letter-spacing: 3px;
+  color: var(--purple); text-transform: uppercase;
+}
+.level-title {
+  font-family: var(--font-head);
+  font-size: 1.1rem; font-weight: 700;
+  color: var(--white);
+}
+.level-body { padding: 20px; }
+
+/* Instructions banner */
+.instruction-banner {
+  background: rgba(0,229,255,0.06);
+  border: 1px solid rgba(0,229,255,0.2);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 0.9rem;
+  color: #8bafd0;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+.instruction-banner strong { color: var(--cyan); }
+
+/* ============================================================
+   DRAG-AND-DROP COMPONENTS
+   ============================================================ */
+
+/* Draggable items */
+.drag-item {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-family: var(--font-head);
+  font-size: 0.85rem; font-weight: 700;
+  letter-spacing: 1px;
+  cursor: grab;
+  user-select: none;
+  transition: var(--transition);
+  border: 2px solid transparent;
+  position: relative;
+}
+.drag-item:active { cursor: grabbing; transform: scale(1.05); }
+.drag-item.dragging { opacity: 0.4; }
+.drag-item.used { opacity: 0.3; pointer-events: none; }
+
+/* Base color themes for drag items */
+.drag-A  { background: #1a3a1a; border-color: var(--green); color: var(--green); }
+.drag-T  { background: #3a1a1a; border-color: var(--red); color: var(--red); }
+.drag-C  { background: #1a1a3a; border-color: var(--purple); color: var(--purple); }
+.drag-G  { background: #2a2a1a; border-color: var(--yellow); color: var(--yellow); }
+.drag-default { background: var(--bg-card); border-color: var(--cyan); color: var(--cyan); }
+
+/* Drop zones */
+.drop-zone {
+  min-width: 80px; min-height: 40px;
+  border: 2px dashed var(--grey);
+  border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--font-head);
+  font-size: 0.8rem;
+  color: var(--grey);
+  transition: var(--transition);
+  position: relative;
+}
+.drop-zone.drag-over {
+  border-color: var(--cyan);
+  background: rgba(0,229,255,0.08);
+  box-shadow: var(--glow-cyan);
+}
+.drop-zone.correct {
+  border-color: var(--green);
+  background: rgba(0,255,136,0.08);
+  box-shadow: var(--glow-green);
+  animation: correctPop 0.4s ease;
+}
+.drop-zone.incorrect {
+  border-color: var(--red);
+  background: rgba(255,51,102,0.08);
+  box-shadow: var(--glow-red);
+  animation: shake 0.4s ease;
+}
+@keyframes correctPop {
+  0%  { transform: scale(1); }
+  40% { transform: scale(1.15); }
+  100%{ transform: scale(1); }
+}
+@keyframes shake {
+  0%,100%{ transform: translateX(0); }
+  20%    { transform: translateX(-6px); }
+  60%    { transform: translateX(6px); }
+}
+
+/* Drag bank */
+.drag-bank {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  padding: 16px;
+  background: rgba(0,0,0,0.2);
+  border: 1px solid #1a3060;
+  border-radius: 10px;
+  min-height: 60px;
+}
+
+/* ============================================================
+   LEVEL 1: DNA STRUCTURE
+   ============================================================ */
+.dna-diagram {
+  display: flex; justify-content: center;
+  padding: 10px 0 20px;
+}
+.dna-structure-grid {
+  display: grid;
+  grid-template-columns: 130px 60px 60px 60px 130px;
+  grid-template-rows: repeat(6, 54px);
+  gap: 6px 0;
+  align-items: center;
+  justify-items: center;
+}
+.dna-label-slot {
+  width: 120px;
+}
+.dna-connector {
+  height: 3px;
+  background: linear-gradient(90deg, var(--cyan), var(--purple));
+  width: 100%;
+  opacity: 0.5;
+}
+.dna-backbone {
+  width: 8px; height: 100%;
+  background: linear-gradient(180deg, var(--cyan), var(--purple));
+  border-radius: 4px;
+}
+.dna-base-circle {
+  width: 50px; height: 34px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-head);
+  font-size: 0.75rem; font-weight: 700;
+}
+
+/* ============================================================
+   LEVEL 2: BASE PAIR MATCHING
+   ============================================================ */
+.strand-container {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 0;
+}
+.strand-row {
+  display: flex; align-items: center; gap: 8px;
+  justify-content: center;
+}
+.strand-base {
+  width: 52px; height: 40px;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-head);
+  font-size: 1rem; font-weight: 700;
+}
+.strand-separator {
+  width: 40px; display: flex; align-items: center; justify-content: center;
+  color: var(--grey); font-size: 1.2rem;
+}
+.drop-base {
+  width: 52px; height: 40px;
+  border: 2px dashed var(--grey);
+  border-radius: 8px;
+}
+
+/* ============================================================
+   LEVEL 3: REPLICATION
+   ============================================================ */
+.replication-container {
+  display: flex; flex-direction: column; gap: 16px;
+}
+.replication-strand {
+  background: rgba(0,0,0,0.2);
+  border-radius: 10px; padding: 14px;
+  border: 1px solid #1a3060;
+}
+.replication-label {
+  font-family: var(--font-head);
+  font-size: 0.7rem; letter-spacing: 2px;
+  color: var(--grey); text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.replication-row {
+  display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+}
+.replication-base {
+  width: 46px; height: 36px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-head);
+  font-size: 0.9rem; font-weight: 700;
+}
+.replication-arrow {
+  text-align: center;
+  color: var(--cyan);
+  font-size: 1.5rem;
+  padding: 4px 0;
+}
+
+/* ============================================================
+   LEVEL 4: MUTATION DETECTIVE
+   ============================================================ */
+.mutation-compare {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 16px; margin-bottom: 20px;
+}
+.mutation-strand-wrap {
+  background: rgba(0,0,0,0.2);
+  border: 1px solid #1a3060;
+  border-radius: 10px; padding: 14px;
+}
+.mutation-strand-label {
+  font-family: var(--font-head);
+  font-size: 0.7rem; letter-spacing: 2px;
+  color: var(--grey); text-transform: uppercase; margin-bottom: 10px;
+}
+.mutation-bases {
+  display: flex; gap: 5px; flex-wrap: wrap;
+}
+.mutation-base {
+  width: 40px; height: 34px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-head);
+  font-size: 0.85rem; font-weight: 700;
+}
+.mutation-base.highlight {
+  animation: mutBlink 1s ease-in-out infinite;
+  border: 2px solid var(--red);
+  box-shadow: var(--glow-red);
+}
+@keyframes mutBlink {
+  0%,100% { opacity: 1; } 50% { opacity: 0.5; }
+}
+
+.mutation-drop-area {
+  margin-top: 12px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.mutation-drop-row {
+  display: flex; align-items: center; gap: 10px;
+}
+.mutation-drop-label {
+  font-family: var(--font-head);
+  font-size: 0.75rem; color: #8bafd0;
+  min-width: 80px;
+}
+
+/* ============================================================
+   LEVEL 5: BUILD SEQUENCE
+   ============================================================ */
+.build-objectives {
+  display: flex; flex-direction: column; gap: 8px;
+  margin-bottom: 16px;
+}
+.build-obj {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+.obj-check {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--grey);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem;
+  flex-shrink: 0;
+  transition: var(--transition);
+}
+.obj-check.done { border-color: var(--green); background: rgba(0,255,136,0.15); color: var(--green); }
+
+.build-target {
+  background: rgba(0,0,0,0.3);
+  border: 1px solid #1a3060;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 16px;
+}
+.build-target-label {
+  font-family: var(--font-head);
+  font-size: 0.7rem; letter-spacing: 2px;
+  color: var(--grey); text-transform: uppercase; margin-bottom: 10px;
+}
+.build-sequence-row {
+  display: flex; gap: 6px; flex-wrap: wrap; min-height: 50px;
+}
+.build-slot {
+  width: 50px; height: 44px;
+  border: 2px dashed #2a4070;
+  border-radius: 8px;
+}
+
+/* ============================================================
+   FEEDBACK TOAST
+   ============================================================ */
+#feedback-toast {
+  position: fixed; top: 80px; left: 50%; transform: translateX(-50%);
+  z-index: 200;
+  padding: 12px 24px;
+  border-radius: 99px;
+  font-family: var(--font-head);
+  font-size: 0.9rem; letter-spacing: 1px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  white-space: nowrap;
+}
+#feedback-toast.show { opacity: 1; }
+#feedback-toast.correct-toast {
+  background: rgba(0,255,136,0.15);
+  border: 1px solid var(--green);
+  color: var(--green);
+  box-shadow: var(--glow-green);
+}
+#feedback-toast.wrong-toast {
+  background: rgba(255,51,102,0.15);
+  border: 1px solid var(--red);
+  color: var(--red);
+  box-shadow: var(--glow-red);
+}
+
+/* ============================================================
+   SCIENCE EXPLAINER
+   ============================================================ */
+.science-explainer {
+  margin-top: 16px;
+  background: rgba(176,64,255,0.06);
+  border: 1px solid rgba(176,64,255,0.25);
+  border-radius: 10px;
+  padding: 14px 16px;
+  font-size: 0.85rem; line-height: 1.7;
+  color: #b0c4e0;
+  display: none;
+}
+.science-explainer.visible { display: block; animation: fadeIn 0.4s ease; }
+.science-explainer .sci-tag {
+  font-family: var(--font-head);
+  font-size: 0.65rem; letter-spacing: 2px;
+  color: var(--purple); text-transform: uppercase;
+  margin-bottom: 6px; display: block;
+}
+
+/* ============================================================
+   LEVEL TRANSITION MODAL
+   ============================================================ */
+#transition-modal {
+  position: fixed; inset: 0; z-index: 300;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(4,13,26,0.92);
+  backdrop-filter: blur(6px);
+}
+#transition-modal.show { display: flex; }
+.transition-card {
+  background: var(--bg-panel);
+  border: 1px solid #2a4070;
+  border-radius: 20px;
+  padding: 40px;
+  text-align: center;
+  max-width: 420px; width: 90%;
+  animation: popIn 0.4s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.7); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.transition-icon { font-size: 3rem; margin-bottom: 16px; }
+.transition-title {
+  font-family: var(--font-head);
+  font-size: 1.4rem; font-weight: 700;
+  background: linear-gradient(135deg, var(--cyan), var(--purple));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 10px;
+}
+.transition-score {
+  font-family: var(--font-head);
+  font-size: 0.85rem;
+  color: var(--yellow); margin-bottom: 8px;
+}
+.transition-badge {
+  display: inline-block;
+  background: linear-gradient(135deg, var(--purple-dim), var(--purple));
+  color: white; padding: 6px 16px;
+  border-radius: 99px;
+  font-family: var(--font-head); font-size: 0.75rem;
+  letter-spacing: 2px; margin-bottom: 20px;
+}
+.summary-facts {
+  text-align: left;
+  font-size: 0.82rem; line-height: 1.8;
+  color: #8bafd0;
+  background: rgba(0,0,0,0.2);
+  border-radius: 10px; padding: 12px 16px;
+  margin-bottom: 20px;
+}
+
+/* ============================================================
+   HINT SYSTEM
+   ============================================================ */
+#hint-panel {
+  background: rgba(255,214,0,0.05);
+  border: 1px solid rgba(255,214,0,0.25);
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 0.85rem; color: var(--yellow);
+  line-height: 1.6;
+  display: none; margin-top: 10px;
+}
+#hint-panel.visible { display: block; animation: fadeIn 0.3s ease; }
+
+/* ============================================================
+   COMPLETION / CERTIFICATE SCREEN
+   ============================================================ */
+#complete-screen {
+  justify-content: center; min-height: 100vh;
+  text-align: center; gap: 20px;
+  padding: 40px 20px;
+}
+.cert-card {
+  background: var(--bg-panel);
+  border: 2px solid;
+  border-image: linear-gradient(135deg, var(--cyan), var(--purple)) 1;
+  border-radius: 20px;
+  padding: 40px;
+  max-width: 600px;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+}
+.cert-card::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 30% 20%, rgba(0,229,255,0.06), transparent 60%),
+              radial-gradient(ellipse at 70% 80%, rgba(176,64,255,0.06), transparent 60%);
+  pointer-events: none;
+}
+.cert-title {
+  font-family: var(--font-head);
+  font-size: 0.75rem; letter-spacing: 5px;
+  color: var(--cyan-dim); text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.cert-name {
+  font-size: clamp(1.5rem, 5vw, 2.2rem); font-weight: 700;
+  background: linear-gradient(135deg, var(--cyan), var(--purple));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  font-family: var(--font-head);
+  margin-bottom: 10px;
+}
+.cert-sub { color: #8bafd0; font-size: 0.9rem; margin-bottom: 24px; }
+.cert-badges { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 20px 0; }
+.cert-badge {
+  padding: 8px 16px;
+  border-radius: 99px; font-family: var(--font-head);
+  font-size: 0.72rem; letter-spacing: 1px;
+  border: 1px solid;
+}
+.badge-gold   { border-color: var(--yellow); color: var(--yellow); background: rgba(255,214,0,0.07); }
+.badge-cyan   { border-color: var(--cyan); color: var(--cyan); background: rgba(0,229,255,0.07); }
+.badge-purple { border-color: var(--purple); color: var(--purple); background: rgba(176,64,255,0.07); }
+.badge-green  { border-color: var(--green); color: var(--green); background: rgba(0,255,136,0.07); }
+
+.final-stats {
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 12px;
+  margin: 20px 0;
+}
+.final-stat-box {
+  background: var(--bg-card);
+  border-radius: 10px; padding: 14px;
+}
+.stat-val {
+  font-family: var(--font-head);
+  font-size: 1.5rem; font-weight: 700;
+  color: var(--cyan);
+}
+.stat-lbl {
+  font-family: var(--font-head);
+  font-size: 0.65rem; letter-spacing: 2px;
+  color: var(--grey); text-transform: uppercase;
+  margin-top: 4px;
+}
+
+.concepts-summary {
+  text-align: left;
+  background: rgba(0,0,0,0.2);
+  border-radius: 10px; padding: 16px;
+  margin: 16px 0;
+}
+.concepts-title {
+  font-family: var(--font-head);
+  font-size: 0.7rem; letter-spacing: 3px;
+  color: var(--purple); text-transform: uppercase; margin-bottom: 12px;
+}
+.concept-item {
+  display: flex; gap: 10px; align-items: flex-start;
+  font-size: 0.82rem; line-height: 1.6; color: #8bafd0;
+  margin-bottom: 8px;
+}
+.concept-icon { color: var(--green); flex-shrink: 0; }
+
+/* Confetti */
+.confetti-piece {
+  position: fixed;
+  width: 8px; height: 8px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 400;
+  animation: confettiFall var(--dur) linear forwards;
+}
+@keyframes confettiFall {
+  0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+}
+
+/* ============================================================
+   INSTRUCTIONS MODAL
+   ============================================================ */
+#instructions-modal {
+  position: fixed; inset: 0; z-index: 300;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(4,13,26,0.90);
+  backdrop-filter: blur(6px);
+}
+#instructions-modal.show { display: flex; }
+.instructions-card {
+  background: var(--bg-panel);
+  border: 1px solid #2a4070;
+  border-radius: 20px;
+  padding: 36px;
+  max-width: 500px; width: 90%;
+  max-height: 85vh; overflow-y: auto;
+  animation: popIn 0.4s cubic-bezier(.34,1.56,.64,1);
+}
+.instr-title {
+  font-family: var(--font-head);
+  font-size: 1.2rem; font-weight: 700;
+  color: var(--cyan); margin-bottom: 16px;
+  letter-spacing: 2px;
+}
+.instr-section { margin-bottom: 16px; }
+.instr-section h4 {
+  font-family: var(--font-head);
+  font-size: 0.75rem; letter-spacing: 2px;
+  color: var(--purple); text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.instr-section p {
+  font-size: 0.88rem; line-height: 1.7; color: #8bafd0;
+}
+.instr-list {
+  list-style: none; padding: 0;
+}
+.instr-list li {
+  font-size: 0.85rem; line-height: 1.6; color: #8bafd0;
+  padding: 4px 0;
+  display: flex; align-items: flex-start; gap: 8px;
+}
+.instr-list li::before { content: '▸'; color: var(--cyan); flex-shrink: 0; }
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 600px) {
+  .mutation-compare { grid-template-columns: 1fr; }
+  .final-stats { grid-template-columns: repeat(3,1fr); }
+  .dna-structure-grid { grid-template-columns: 100px 50px 50px 50px 100px; }
+  .dna-label-slot { width: 95px; }
+  #game-hud { gap: 8px; }
+}
+
+/* ============================================================
+   UTILITY
+   ============================================================ */
+.flex-center { display: flex; align-items: center; justify-content: center; }
+.flex-gap-sm { gap: 8px; }
+.flex-wrap { flex-wrap: wrap; }
+.text-cyan { color: var(--cyan); }
+.text-purple { color: var(--purple); }
+.text-green { color: var(--green); }
+.text-yellow { color: var(--yellow); }
+.text-red { color: var(--red); }
+.mt-10 { margin-top: 10px; }
+.mt-16 { margin-top: 16px; }
+.mb-10 { margin-bottom: 10px; }
+.hidden { display: none !important; }
+
+/* Glowing divider */
+.glow-divider {
+  width: 100%; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  margin: 8px 0;
+  opacity: 0.3;
+}
+</style>
+</head>
+<body>
+
+<!-- =================== ANIMATED DNA BACKGROUND =================== -->
+<div id="dna-bg">
+  <div class="helix-strand" style="left:5%">
+    <svg viewBox="0 0 60 600" preserveAspectRatio="none">
+      <path d="M10,0 Q50,50 10,100 Q-30,150 10,200 Q50,250 10,300 Q-30,350 10,400 Q50,450 10,500 Q-30,550 10,600"
+            stroke="#00e5ff" fill="none" stroke-width="2"/>
+      <path d="M50,0 Q10,50 50,100 Q90,150 50,200 Q10,250 50,300 Q90,350 50,400 Q10,450 50,500 Q90,550 50,600"
+            stroke="#b040ff" fill="none" stroke-width="2"/>
+    </svg>
+  </div>
+  <div class="helix-strand" style="right:5%">
+    <svg viewBox="0 0 60 600" preserveAspectRatio="none">
+      <path d="M10,0 Q50,50 10,100 Q-30,150 10,200 Q50,250 10,300 Q-30,350 10,400 Q50,450 10,500 Q-30,550 10,600"
+            stroke="#00e5ff" fill="none" stroke-width="2"/>
+      <path d="M50,0 Q10,50 50,100 Q90,150 50,200 Q10,250 50,300 Q90,350 50,400 Q10,450 50,500 Q90,550 50,600"
+            stroke="#b040ff" fill="none" stroke-width="2"/>
+    </svg>
+  </div>
+</div>
+
+<!-- =================== FEEDBACK TOAST =================== -->
+<div id="feedback-toast"></div>
+
+<!-- =================== INSTRUCTIONS MODAL =================== -->
+<div id="instructions-modal">
+  <div class="instructions-card">
+    <div class="instr-title">🧬 HOW TO PLAY</div>
+    <div class="instr-section">
+      <h4>Objective</h4>
+      <p>Complete 5 DNA puzzle levels by dragging the correct labels, bases, or nucleotides to their target positions.</p>
+    </div>
+    <div class="instr-section">
+      <h4>Controls</h4>
+      <ul class="instr-list">
+        <li>Drag items from the bank at the bottom</li>
+        <li>Drop them onto the dashed drop zones</li>
+        <li>On mobile, touch and hold to drag</li>
+      </ul>
+    </div>
+    <div class="instr-section">
+      <h4>Scoring</h4>
+      <ul class="instr-list">
+        <li>+10 XP per correct answer</li>
+        <li>−1 life per wrong answer (3 lives per level)</li>
+        <li>Bonus points for speed in Level 5</li>
+      </ul>
+    </div>
+    <div class="instr-section">
+      <h4>Base Pairing Rules</h4>
+      <ul class="instr-list">
+        <li>Adenine (A) pairs with Thymine (T)</li>
+        <li>Cytosine (C) pairs with Guanine (G)</li>
+      </ul>
+    </div>
+    <div class="instr-section">
+      <h4>Hints</h4>
+      <p>Each level provides one hint. Use wisely — they cost 5 XP.</p>
+    </div>
+    <button class="btn btn-primary mt-16" onclick="closeInstructions()">GOT IT!</button>
+  </div>
+</div>
+
+<!-- =================== LEVEL TRANSITION MODAL =================== -->
+<div id="transition-modal">
+  <div class="transition-card" id="transition-content"></div>
+</div>
+
+<!-- =================== MAIN APP =================== -->
+<div id="app">
+
+  <!-- ===== START SCREEN ===== -->
+  <div id="start-screen" class="screen active">
+    <!-- DNA Helix SVG Logo -->
+    <svg class="logo-helix" viewBox="0 0 120 120">
+      <defs>
+        <linearGradient id="hg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#00e5ff"/>
+          <stop offset="100%" stop-color="#b040ff"/>
+        </linearGradient>
+      </defs>
+      <ellipse cx="60" cy="60" rx="55" ry="55" fill="rgba(0,229,255,0.05)" stroke="url(#hg)" stroke-width="1.5"/>
+      <path d="M40,20 Q80,35 40,60 Q0,85 40,100" stroke="url(#hg)" fill="none" stroke-width="3" stroke-linecap="round"/>
+      <path d="M80,20 Q40,35 80,60 Q120,85 80,100" stroke="url(#hg)" fill="none" stroke-width="3" stroke-linecap="round"/>
+      <line x1="40" y1="35" x2="80" y2="35" stroke="#00e5ff" stroke-width="2" opacity="0.5"/>
+      <line x1="40" y1="55" x2="80" y2="55" stroke="#b040ff" stroke-width="2" opacity="0.5"/>
+      <line x1="40" y1="75" x2="80" y2="75" stroke="#00e5ff" stroke-width="2" opacity="0.5"/>
+      <line x1="40" y1="95" x2="80" y2="95" stroke="#b040ff" stroke-width="2" opacity="0.5"/>
+      <circle cx="40" cy="35" r="5" fill="#00e5ff"/>
+      <circle cx="80" cy="35" r="5" fill="#00ff88"/>
+      <circle cx="40" cy="55" r="5" fill="#b040ff"/>
+      <circle cx="80" cy="55" r="5" fill="#ffd600"/>
+      <circle cx="40" cy="75" r="5" fill="#00ff88"/>
+      <circle cx="80" cy="75" r="5" fill="#00e5ff"/>
+      <circle cx="40" cy="95" r="5" fill="#ffd600"/>
+      <circle cx="80" cy="95" r="5" fill="#b040ff"/>
+    </svg>
+
+    <div class="game-title">DNA QUEST</div>
+    <div class="game-subtitle">Grade 10 · Genetics Laboratory</div>
+
+    <p class="start-description">
+      Embark on a journey into the molecular world. Decode DNA structures,
+      match base pairs, simulate replication, detect mutations, and build
+      your own genetic sequences.
+    </p>
+
+    <div class="level-preview">
+      <div class="level-badge">L1 · DNA Structure</div>
+      <div class="level-badge">L2 · Base Pairing</div>
+      <div class="level-badge">L3 · Replication</div>
+      <div class="level-badge">L4 · Mutations</div>
+      <div class="level-badge">L5 · Build Sequence</div>
+    </div>
+
+    <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center">
+      <button class="btn btn-primary" onclick="startGame()">🧬 BEGIN QUEST</button>
+      <button class="btn btn-secondary" onclick="openInstructions()">📖 HOW TO PLAY</button>
+    </div>
+
+    <div style="font-family:var(--font-head);font-size:0.7rem;letter-spacing:2px;color:var(--grey);margin-top:8px">
+      PROGRESS AUTO-SAVED · GRADE 10 SCIENCE
+    </div>
+  </div>
+
+  <!-- ===== GAME HUD ===== -->
+  <div id="game-hud" class="hidden">
+    <div class="hud-section">
+      <span class="hud-label">LVL</span>
+      <span class="hud-value" id="hud-level">1</span>
+    </div>
+    <div id="progress-bar-wrap">
+      <div id="progress-bar-fill" style="width:0%"></div>
+    </div>
+    <div class="hud-section">
+      <span class="hud-label">XP</span>
+      <span class="hud-value" id="hud-xp">0</span>
+    </div>
+    <div id="xp-bar-wrap">
+      <div id="xp-bar-fill" style="width:0%"></div>
+    </div>
+    <div class="hud-section">
+      <div class="lives-display" id="lives-display"></div>
+    </div>
+    <div class="hud-section">
+      <span class="hud-label">⏱</span>
+      <span id="timer-display">--</span>
+    </div>
+    <button class="btn btn-small btn-secondary" onclick="openInstructions()">?</button>
+    <button class="btn btn-small btn-danger" onclick="confirmRestart()">↺</button>
+  </div>
+
+  <!-- ===== GAME SCREEN ===== -->
+  <div id="game-screen" class="screen"></div>
+
+  <!-- ===== COMPLETE SCREEN ===== -->
+  <div id="complete-screen" class="screen">
+    <div class="cert-card">
+      <div class="cert-title">🏆 Certificate of Achievement</div>
+      <div class="cert-name">DNA QUEST COMPLETE!</div>
+      <div class="cert-sub" id="cert-sub">You have mastered the fundamentals of DNA and Genetics</div>
+      <div class="glow-divider"></div>
+
+      <div class="final-stats" id="final-stats"></div>
+
+      <div class="cert-badges" id="cert-badges"></div>
+
+      <div class="concepts-summary">
+        <div class="concepts-title">🔬 Concepts Mastered</div>
+        <div id="concepts-list"></div>
+      </div>
+
+      <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:10px">
+        <button class="btn btn-primary" onclick="restartGame()">🔄 PLAY AGAIN</button>
+        <button class="btn btn-secondary" onclick="window.print()">🖨 PRINT CERT</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- #app -->
+
+<script>
+/* ================================================================
+   DNA QUEST — MAIN GAME ENGINE
+   Grade 10 Science · DNA & Genetics Interactive Puzzle
+   ================================================================ */
+
+// ----------------------------------------------------------------
+// DATA: All level content stored in structured objects
+// ----------------------------------------------------------------
+
+const GAME_DATA = {
+  levels: [
+    // ---- LEVEL 1: DNA STRUCTURE ----
+    {
+      id: 1,
+      title: "DNA Structure Puzzle",
+      subtitle: "Label the parts of DNA",
+      instruction: "Drag each label to the correct part of the DNA diagram. Every DNA nucleotide has three components, and nitrogen bases connect via hydrogen bonds.",
+      hint: "Remember: bases sit in the middle, sugar and phosphate form the backbone on the outside.",
+      timer: null, // no timer for level 1
+      badge: "Structural Biologist",
+      fact: "DNA (Deoxyribonucleic acid) was discovered by Watson & Crick in 1953. Its famous double helix shape consists of two strands wound around each other. Each strand is made of nucleotides containing a phosphate group, a deoxyribose sugar, and a nitrogen base.",
+      // Labels to place and their target IDs
+      labels: [
+        { id:"phosphate", text:"Phosphate", row:0, side:"left" },
+        { id:"sugar",     text:"Deoxyribose\nSugar", row:1, side:"left" },
+        { id:"adenine",   text:"Adenine (A)", row:2, side:"left" },
+        { id:"thymine",   text:"Thymine (T)", row:2, side:"right" },
+        { id:"cytosine",  text:"Cytosine (C)", row:4, side:"left" },
+        { id:"guanine",   text:"Guanine (G)", row:4, side:"right" },
+      ],
+      type: "structure"
+    },
+    // ---- LEVEL 2: BASE PAIR MATCHING ----
+    {
+      id: 2,
+      title: "Base Pair Matching",
+      subtitle: "Complete the DNA strand",
+      instruction: "<strong>A–T</strong> and <strong>C–G</strong> are the only valid base pairs. Drag the correct complementary base to each empty slot.",
+      hint: "Purines (A, G) always pair with Pyrimidines (T, C). A↔T share 2 hydrogen bonds; C↔G share 3.",
+      timer: 90,
+      badge: "Complementarity Expert",
+      fact: "Chargaff's rules (1950) established that in any DNA molecule, the amount of Adenine equals Thymine, and Cytosine equals Guanine. This complementary base pairing is the foundation of DNA replication and transcription.",
+      sequences: ["ATCGTA", "GCATCG", "TTAAGC"],
+      type: "basepair"
+    },
+    // ---- LEVEL 3: REPLICATION ----
+    {
+      id: 3,
+      title: "DNA Replication Challenge",
+      subtitle: "Build the new strand",
+      instruction: "DNA replication is <strong>semi-conservative</strong>: each daughter molecule keeps one original strand. Drag the correct nucleotides to complete the new complementary strand.",
+      hint: "The enzyme DNA Polymerase adds nucleotides in the 5'→3' direction, reading the template 3'→5'.",
+      timer: 120,
+      badge: "Replication Specialist",
+      fact: "Semi-conservative replication was proven by Meselson and Stahl (1958) using nitrogen isotopes. DNA Polymerase can only add nucleotides to an existing strand (primer), and replication proceeds bidirectionally from the origin.",
+      templates: [
+        ["A","T","G","C","A","T","G","C"],
+        ["G","C","T","A","G","C","T","A"]
+      ],
+      type: "replication"
+    },
+    // ---- LEVEL 4: MUTATION DETECTIVE ----
+    {
+      id: 4,
+      title: "Mutation Detective",
+      subtitle: "Identify the type of mutation",
+      instruction: "Compare the original and mutated DNA sequences. Drag the correct mutation label (<strong>Substitution</strong>, <strong>Insertion</strong>, or <strong>Deletion</strong>) to each case.",
+      hint: "Substitution = base replaced. Insertion = base added. Deletion = base removed.",
+      timer: 100,
+      badge: "Genetics Detective",
+      fact: "Point mutations affect a single nucleotide. Substitutions may be silent, missense, or nonsense. Insertions and deletions cause frameshift mutations that alter all downstream codons, often having severe effects on the protein product.",
+      mutations: [
+        {
+          original: ["A","T","G","C","T","A"],
+          mutated:  ["A","T","G","G","T","A"],
+          mutatedIdx: 3,
+          type: "substitution",
+          explanation: "Base C was replaced by G — a substitution."
+        },
+        {
+          original: ["G","C","A","T","T","G"],
+          mutated:  ["G","C","A","A","T","T","G"],
+          mutatedIdx: 3,
+          type: "insertion",
+          explanation: "An extra A was inserted, shifting the reading frame."
+        },
+        {
+          original: ["T","A","G","C","G","A"],
+          mutated:  ["T","A","C","G","A"],
+          mutatedIdx: 2,
+          type: "deletion",
+          explanation: "Base G was deleted, causing a frameshift mutation."
+        }
+      ],
+      type: "mutation"
+    },
+    // ---- LEVEL 5: BUILD SEQUENCE ----
+    {
+      id: 5,
+      title: "Build a DNA Sequence",
+      subtitle: "Assemble the complete double helix",
+      instruction: "Using the clue sequence, build the <strong>complementary strand</strong> by dragging bases into position. Then complete all bonus objectives!",
+      hint: "Start with the first base. Build left to right. Remember A↔T and C↔G.",
+      timer: 90,
+      badge: "Master Geneticist",
+      fact: "The human genome contains approximately 3.2 billion base pairs organized into 23 pairs of chromosomes. If all the DNA in one human cell were stretched out, it would be about 2 metres long — yet it fits inside a nucleus just 6 micrometres wide!",
+      targetSequence: ["A","T","C","G","A","T","G","C"],
+      objectives: [
+        { id:"complete", text:"Place all 8 complementary bases correctly" },
+        { id:"order",    text:"Build in 5'→3' order (left to right)" },
+        { id:"speed",    text:"Complete within 90 seconds for bonus XP" }
+      ],
+      type: "build"
+    }
+  ]
+};
+
+// Base color helper
+function baseClass(base) {
+  const map = { A:'drag-A', T:'drag-T', C:'drag-C', G:'drag-G' };
+  return map[base] || 'drag-default';
+}
+
+// Complement helper
+const COMPLEMENT = { A:'T', T:'A', C:'G', G:'C' };
+
+// ----------------------------------------------------------------
+// GAME STATE
+// ----------------------------------------------------------------
+const STATE = {
+  currentLevel: 1,
+  score: 0,
+  xp: 0,
+  lives: 3,
+  timerInterval: null,
+  timerRemaining: 0,
+  hintUsed: false,
+  levelCorrect: 0,
+  levelTotal: 0,
+  levelStartTime: 0,
+  correctAnswers: 0,
+  wrongAnswers: 0,
+  completedLevels: [],
+  badges: []
+};
+
+// ----------------------------------------------------------------
+// UTILITY: Audio (Web Audio API tones — no external files needed)
+// ----------------------------------------------------------------
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function playTone(freq, type, duration, volume=0.15) {
+  try {
+    const ctx = getAudio();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(volume, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.start(); osc.stop(ctx.currentTime + duration);
+  } catch(e) {}
+}
+function sfxCorrect() { playTone(660,'sine',0.15); setTimeout(()=>playTone(880,'sine',0.15),100); }
+function sfxWrong()   { playTone(200,'sawtooth',0.2); }
+function sfxComplete(){ [440,550,660,880].forEach((f,i)=>setTimeout(()=>playTone(f,'sine',0.3),i*80)); }
+function sfxLevelUp() { [330,440,550,660,880].forEach((f,i)=>setTimeout(()=>playTone(f,'triangle',0.25),i*60)); }
+
+// ----------------------------------------------------------------
+// UTILITY: Toast feedback
+// ----------------------------------------------------------------
+let toastTimer = null;
+function showToast(msg, type) {
+  const t = document.getElementById('feedback-toast');
+  t.textContent = msg;
+  t.className = type === 'correct' ? 'show correct-toast' : 'show wrong-toast';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, 2000);
+}
+
+// ----------------------------------------------------------------
+// UTILITY: LocalStorage save/load
+// ----------------------------------------------------------------
+function saveProgress() {
+  localStorage.setItem('dna_quest_progress', JSON.stringify({
+    xp: STATE.xp,
+    badges: STATE.badges,
+    completedLevels: STATE.completedLevels,
+    score: STATE.score
+  }));
+}
+function loadProgress() {
+  try {
+    const d = JSON.parse(localStorage.getItem('dna_quest_progress') || '{}');
+    if (d.xp) STATE.xp = d.xp;
+    if (d.badges) STATE.badges = d.badges;
+    if (d.completedLevels) STATE.completedLevels = d.completedLevels;
+    if (d.score) STATE.score = d.score;
+  } catch(e) {}
+}
+
+// ----------------------------------------------------------------
+// UTILITY: Stars background
+// ----------------------------------------------------------------
+function initBackground() {
+  const bg = document.getElementById('dna-bg');
+  for (let i = 0; i < 60; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const sz = Math.random()*3+1;
+    s.style.cssText = `
+      width:${sz}px; height:${sz}px;
+      left:${Math.random()*100}%;
+      top:${Math.random()*100}%;
+      --dur:${2+Math.random()*4}s;
+      animation-delay:${Math.random()*4}s;
+      background:${Math.random()>0.5?'#00e5ff':'#b040ff'};
+    `;
+    bg.appendChild(s);
+  }
+}
+
+// ----------------------------------------------------------------
+// SCREEN MANAGEMENT
+// ----------------------------------------------------------------
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  const hud = document.getElementById('game-hud');
+  hud.classList.toggle('hidden', id !== 'game-screen');
+}
+
+// ----------------------------------------------------------------
+// GAME START / RESTART
+// ----------------------------------------------------------------
+function startGame() {
+  loadProgress();
+  STATE.currentLevel = 1;
+  STATE.lives = 3;
+  STATE.hintUsed = false;
+  STATE.correctAnswers = 0;
+  STATE.wrongAnswers = 0;
+  showScreen('game-screen');
+  updateHUD();
+  renderLevel(STATE.currentLevel);
+}
+function restartGame() {
+  STATE.xp = 0; STATE.score = 0; STATE.badges = [];
+  STATE.completedLevels = [];
+  localStorage.removeItem('dna_quest_progress');
+  showScreen('start-screen');
+}
+function confirmRestart() {
+  if (confirm('Restart the game? All progress in this session will be lost.')) {
+    clearTimer();
+    restartGame();
+  }
+}
+
+// ----------------------------------------------------------------
+// HUD UPDATE
+// ----------------------------------------------------------------
+function updateHUD() {
+  document.getElementById('hud-level').textContent = STATE.currentLevel;
+  document.getElementById('hud-xp').textContent = STATE.xp;
+  const pct = ((STATE.currentLevel-1)/5)*100;
+  document.getElementById('progress-bar-fill').style.width = pct + '%';
+  const xpPct = Math.min((STATE.xp % 100), 100);
+  document.getElementById('xp-bar-fill').style.width = xpPct + '%';
+  // Lives
+  const ld = document.getElementById('lives-display');
+  ld.innerHTML = '';
+  for (let i=0;i<3;i++) {
+    const h = document.createElement('span');
+    h.className = 'heart' + (i >= STATE.lives ? ' lost' : '');
+    h.textContent = '❤️';
+    ld.appendChild(h);
+  }
+}
+
+// ----------------------------------------------------------------
+// TIMER
+// ----------------------------------------------------------------
+function startTimer(seconds) {
+  clearTimer();
+  STATE.timerRemaining = seconds;
+  updateTimerDisplay();
+  STATE.timerInterval = setInterval(() => {
+    STATE.timerRemaining--;
+    updateTimerDisplay();
+    if (STATE.timerRemaining <= 0) {
+      clearTimer();
+      onTimerExpired();
+    }
+  }, 1000);
+}
+function clearTimer() {
+  if (STATE.timerInterval) { clearInterval(STATE.timerInterval); STATE.timerInterval = null; }
+  document.getElementById('timer-display').textContent = '--';
+  document.getElementById('timer-display').classList.remove('urgent');
+}
+function updateTimerDisplay() {
+  const el = document.getElementById('timer-display');
+  el.textContent = STATE.timerRemaining + 's';
+  el.classList.toggle('urgent', STATE.timerRemaining <= 15);
+}
+function onTimerExpired() {
+  sfxWrong();
+  showToast("⏱ Time's up! Moving on…", 'wrong');
+  setTimeout(() => advanceLevel(), 1500);
+}
+
+// ----------------------------------------------------------------
+// DRAG AND DROP — UNIFIED SYSTEM
+// ----------------------------------------------------------------
+let draggedItem = null;
+let draggedOrigin = null;
+
+// Desktop drag events
+function initDragItem(el) {
+  el.setAttribute('draggable', 'true');
+  el.addEventListener('dragstart', e => {
+    draggedItem = el;
+    draggedOrigin = el.parentElement;
+    el.classList.add('dragging');
+    e.dataTransfer.setData('text/plain', el.dataset.value || el.textContent.trim());
+  });
+  el.addEventListener('dragend', () => {
+    el.classList.remove('dragging');
+    draggedItem = null;
+  });
+}
+
+function initDropZone(el, onDrop) {
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag-over'); });
+  el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+  el.addEventListener('drop', e => {
+    e.preventDefault();
+    el.classList.remove('drag-over');
+    if (draggedItem) onDrop(el, draggedItem);
+  });
+
+  // Touch support
+  let touchDragEl = null;
+  el.addEventListener('touchstart', e => {}, { passive: true });
+}
+
+// Touch drag implementation (mobile)
+function initTouchDrag(container) {
+  let activeDrag = null;
+  let ghost = null;
+  let startX, startY;
+
+  container.addEventListener('touchstart', e => {
+    const touch = e.touches[0];
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    const item = el && el.closest('.drag-item');
+    if (!item || item.classList.contains('used')) return;
+    e.preventDefault();
+    activeDrag = item;
+    startX = touch.clientX; startY = touch.clientY;
+    ghost = item.cloneNode(true);
+    ghost.style.cssText = `
+      position:fixed; z-index:500; pointer-events:none; opacity:0.85;
+      transform:scale(1.1); transition:none;
+      left:${touch.clientX-30}px; top:${touch.clientY-20}px;
+    `;
+    document.body.appendChild(ghost);
+    item.classList.add('dragging');
+  }, { passive: false });
+
+  container.addEventListener('touchmove', e => {
+    if (!activeDrag || !ghost) return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    ghost.style.left = (touch.clientX-30) + 'px';
+    ghost.style.top  = (touch.clientY-20) + 'px';
+    // highlight potential drop zone
+    ghost.style.display = 'none';
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    ghost.style.display = '';
+    document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('drag-over'));
+    if (el) {
+      const dz = el.closest('.drop-zone');
+      if (dz && !dz.dataset.filled) dz.classList.add('drag-over');
+    }
+  }, { passive: false });
+
+  container.addEventListener('touchend', e => {
+    if (!activeDrag || !ghost) return;
+    const touch = e.changedTouches[0];
+    ghost.remove(); ghost = null;
+    activeDrag.classList.remove('dragging');
+    document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('drag-over'));
+    // Find drop target
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    if (el) {
+      const dz = el.closest('.drop-zone');
+      if (dz && !dz.dataset.filled) {
+        // trigger the drop handler stored on the element
+        if (dz._dropHandler) dz._dropHandler(dz, activeDrag);
+      }
+    }
+    activeDrag = null;
+  });
+}
+
+// ----------------------------------------------------------------
+// LEVEL RENDERER — routes to appropriate level type
+// ----------------------------------------------------------------
+function renderLevel(levelNum) {
+  const data = GAME_DATA.levels[levelNum-1];
+  const gs = document.getElementById('game-screen');
+  gs.innerHTML = '';
+  STATE.levelCorrect = 0;
+  STATE.levelTotal = 0;
+  STATE.hintUsed = false;
+  STATE.levelStartTime = Date.now();
+  STATE.lives = 3;
+  updateHUD();
+
+  if (data.timer) startTimer(data.timer);
+  else clearTimer();
+
+  // Build the level card
+  const card = document.createElement('div');
+  card.className = 'level-card';
+  card.innerHTML = `
+    <div class="level-card-header">
+      <div>
+        <div class="level-number">Level ${levelNum} of 5 — ${data.subtitle}</div>
+        <div class="level-title">${data.title}</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-small btn-secondary" onclick="showHint()">💡 HINT</button>
+      </div>
+    </div>
+    <div class="level-body" id="level-body">
+      <div class="instruction-banner">${data.instruction}</div>
+    </div>
+  `;
+  gs.appendChild(card);
+
+  const body = document.getElementById('level-body');
+
+  // Route to level-specific renderer
+  if (data.type === 'structure')   renderLevel1(body, data);
+  if (data.type === 'basepair')    renderLevel2(body, data);
+  if (data.type === 'replication') renderLevel3(body, data);
+  if (data.type === 'mutation')    renderLevel4(body, data);
+  if (data.type === 'build')       renderLevel5(body, data);
+
+  // Hint panel
+  body.insertAdjacentHTML('beforeend', `<div id="hint-panel"></div>`);
+
+  // Science explainer
+  body.insertAdjacentHTML('beforeend', `<div class="science-explainer" id="sci-explainer">
+    <span class="sci-tag">🔬 Science Fact</span>
+    <span id="sci-text"></span>
+  </div>`);
+
+  initTouchDrag(gs);
+}
+
+// ----------------------------------------------------------------
+// LEVEL 1: DNA STRUCTURE
+// ----------------------------------------------------------------
+function renderLevel1(body, data) {
+  // Base colors for display circles
+  const baseColors = {
+    adenine:  { bg:'#1a3a1a', color:'#00ff88', letter:'A' },
+    thymine:  { bg:'#3a1a1a', color:'#ff3366', letter:'T' },
+    cytosine: { bg:'#1a1a3a', color:'#b040ff', letter:'C' },
+    guanine:  { bg:'#2a2a1a', color:'#ffd600', letter:'G' }
+  };
+
+  // Shuffle labels for drag bank
+  const shuffled = [...data.labels].sort(() => Math.random()-0.5);
+
+  // Diagram rows: [left-label-slot, backbone, base-left, connector, base-right, backbone, right-label-slot]
+  // We show 6 rows: phosphate-left, sugar-left, base A/T, backbone, base C/G, phosphate-right (simplified)
+  const diagramHTML = `
+    <div class="dna-diagram">
+      <div class="dna-structure-grid">
+
+        <!-- Row 0: Phosphate left, backbone, -, -, backbone, phosphate right -->
+        <div class="dna-label-slot"><div class="drop-zone" data-target="phosphate" style="width:110px"></div></div>
+        <div style="width:8px;height:44px;background:linear-gradient(180deg,var(--cyan),var(--purple));border-radius:4px;margin:0 auto"></div>
+        <div class="dna-base-circle" style="background:#1a2a3a;color:var(--grey)">P</div>
+        <div class="dna-connector" style="height:3px;width:100%;background:var(--grey);opacity:0.2"></div>
+        <div class="dna-base-circle" style="background:#1a2a3a;color:var(--grey)">P</div>
+        <div style="width:8px;height:44px;background:linear-gradient(180deg,var(--cyan),var(--purple));border-radius:4px;margin:0 auto"></div>
+        <div class="dna-label-slot" style="text-align:right"><div class="drop-zone" data-target="phosphate" style="width:110px"></div></div>
+
+        <!-- Row 1: Sugar -->
+        <div class="dna-label-slot"><div class="drop-zone" data-target="sugar" style="width:110px"></div></div>
+        <div style="width:8px;height:44px;background:linear-gradient(180deg,var(--purple),var(--cyan));border-radius:4px;margin:0 auto"></div>
+        <div class="dna-base-circle" style="background:#1a2a3a;color:var(--grey);font-size:0.65rem">S</div>
+        <div class="dna-connector" style="height:3px;width:100%;background:var(--grey);opacity:0.2"></div>
+        <div class="dna-base-circle" style="background:#1a2a3a;color:var(--grey);font-size:0.65rem">S</div>
+        <div style="width:8px;height:44px;background:linear-gradient(180deg,var(--purple),var(--cyan));border-radius:4px;margin:0 auto"></div>
+        <div class="dna-label-slot" style="text-align:right"></div>
+
+        <!-- Row 2: Adenine–Thymine -->
+        <div class="dna-label-slot"><div class="drop-zone" data-target="adenine" style="width:110px"></div></div>
+        <div style="width:8px;height:44px;background:linear-gradient(180deg,var(--cyan),var(--purple));border-radius:4px;margin:0 auto"></div>
+        <div class="dna-base-circle" style="background:${baseColors.adenine.bg};color:${baseColors.adenine.color}">${baseColors.adenine.letter}</div>
+        <div style="height:3px;width:100%;background:var(--green);opacity:0.6"></div>
+        <div class="dna-base-circle" style="background:${baseColors.thymine.bg};color:${baseColors.thymine.color}">${baseColors.thymine.letter}</div>
+        <div style="width:8px;height:44px;background:linear-gradient(180deg,var(--cyan),var(--purple));border-radius:4px;margin:0 auto"></div>
+        <div class="dna-label-slot" style="text-align:right"><div class="drop-zone" data-target="thymine" style="width:110px"></div></div>
+
+        <!-- Row 3: empty row (visual spacing) -->
+        <div></div>
+        <div style="width:8px;height:44px;background:linear-gradient(180deg,var(--purple),var(--cyan));border-radius:4px;margin:0 auto"></div>
+        <div></div><div></div><div></div>
+        <div style="width:8px;height:44px;background:linear-gradient(180deg,var(--purple),var(--cyan));border-radius:4px;margin:0 auto"></div>
+        <div></div>
+
+        <!-- Row 4: Cytosine–Guanine -->
+        <div class="dna-label-slot"><div class="drop-zone" data-target="cytosine" style="width:110px"></div></div>
+        <div style="width:8px;height:44px;background:linear-gradient(180deg,var(--cyan),var(--purple));border-radius:4px;margin:0 auto"></div>
+        <div class="dna-base-circle" style="background:${baseColors.cytosine.bg};color:${baseColors.cytosine.color}">${baseColors.cytosine.letter}</div>
+        <div style="height:3px;width:100%;background:var(--purple);opacity:0.6"></div>
+        <div class="dna-base-circle" style="background:${baseColors.guanine.bg};color:${baseColors.guanine.color}">${baseColors.guanine.letter}</div>
+        <div style="width:8px;height:44px;background:linear-gradient(180deg,var(--cyan),var(--purple));border-radius:4px;margin:0 auto"></div>
+        <div class="dna-label-slot" style="text-align:right"><div class="drop-zone" data-target="guanine" style="width:110px"></div></div>
+
+        <!-- Row 5: Phosphate right (separate) -->
+        <div></div>
+        <div style="width:8px;height:44px;background:linear-gradient(180deg,var(--purple),var(--cyan));border-radius:4px;margin:0 auto"></div>
+        <div class="dna-base-circle" style="background:#1a2a3a;color:var(--grey)">P</div>
+        <div></div>
+        <div class="dna-base-circle" style="background:#1a2a3a;color:var(--grey)">P</div>
+        <div style="width:8px;height:44px;background:linear-gradient(180deg,var(--purple),var(--cyan));border-radius:4px;margin:0 auto"></div>
+        <div class="dna-label-slot" style="text-align:right"><div class="drop-zone" data-target="phosphate" style="width:110px"></div></div>
+
+      </div>
+    </div>
+  `;
+
+  body.insertAdjacentHTML('beforeend', diagramHTML);
+
+  // Drag bank
+  const bank = document.createElement('div');
+  bank.className = 'drag-bank';
+  bank.innerHTML = '<span style="font-family:var(--font-head);font-size:0.7rem;color:var(--grey);width:100%;margin-bottom:4px;letter-spacing:2px">DRAG FROM HERE ▼</span>';
+  shuffled.forEach(label => {
+    const item = document.createElement('div');
+    item.className = 'drag-item drag-default';
+    item.dataset.value = label.id;
+    item.textContent = label.text.replace('\n', ' ');
+    initDragItem(item);
+    bank.appendChild(item);
+  });
+  body.appendChild(bank);
+
+  // Track completed zones per target type
+  const targetCounts = {};
+  const completedCounts = {};
+  data.labels.forEach(l => {
+    targetCounts[l.id] = (targetCounts[l.id]||0)+1;
+    completedCounts[l.id] = 0;
+  });
+  STATE.levelTotal = data.labels.length;
+
+  // Wire up drop zones
+  body.querySelectorAll('.drop-zone').forEach(zone => {
+    const target = zone.dataset.target;
+    const handler = (dz, item) => {
+      if (dz.dataset.filled) return;
+      const val = item.dataset.value;
+      if (val === target) {
+        sfxCorrect();
+        dz.dataset.filled = 'true';
+        dz.innerHTML = '';
+        const placed = item.cloneNode(true);
+        placed.classList.remove('dragging');
+        placed.removeAttribute('draggable');
+        placed.style.cursor = 'default';
+        dz.appendChild(placed);
+        dz.classList.remove('drag-over');
+        dz.classList.add('correct');
+        item.classList.add('used');
+        STATE.xp += 10; STATE.levelCorrect++;
+        updateHUD(); saveProgress();
+        showToast('✓ Correct!', 'correct');
+        checkLevel1Complete(data);
+      } else {
+        sfxWrong();
+        dz.classList.add('incorrect');
+        setTimeout(() => dz.classList.remove('incorrect'), 600);
+        STATE.lives = Math.max(0, STATE.lives-1);
+        updateHUD();
+        showToast('✗ That doesn\'t belong here', 'wrong');
+        if (STATE.lives <= 0) setTimeout(() => advanceLevel(), 1000);
+      }
+    };
+    zone._dropHandler = handler;
+    initDropZone(zone, handler);
+  });
+}
+
+function checkLevel1Complete(data) {
+  const filled = document.querySelectorAll('#level-body .drop-zone[data-filled]').length;
+  if (filled >= STATE.levelTotal) {
+    clearTimer();
+    sfxComplete();
+    showScienceExplainer(data.fact);
+    setTimeout(() => showLevelTransition(1, data), 1800);
+  }
+}
+
+// ----------------------------------------------------------------
+// LEVEL 2: BASE PAIR MATCHING
+// ----------------------------------------------------------------
+function renderLevel2(body, data) {
+  const seqData = data.sequences[Math.floor(Math.random()*data.sequences.length)];
+  const seq = seqData.split('');
+  STATE.levelTotal = seq.length;
+
+  // Build strand display
+  const strandDiv = document.createElement('div');
+  strandDiv.className = 'strand-container';
+
+  seq.forEach((base, i) => {
+    const comp = COMPLEMENT[base];
+    const row = document.createElement('div');
+    row.className = 'strand-row';
+
+    // Template base (given)
+    const tBase = document.createElement('div');
+    tBase.className = `strand-base ${baseClass(base)}`;
+    tBase.textContent = base;
+    tBase.style.background = getBaseColors(base).bg;
+    tBase.style.color = getBaseColors(base).color;
+    tBase.style.border = `2px solid ${getBaseColors(base).color}`;
+
+    const sep = document.createElement('div');
+    sep.className = 'strand-separator';
+    sep.innerHTML = '⋯';
+
+    // Drop zone for complement
+    const dz = document.createElement('div');
+    dz.className = 'drop-zone drop-base';
+    dz.dataset.target = comp;
+    dz.dataset.position = i;
+    dz.innerHTML = `<span style="color:var(--grey);font-size:0.75rem">?</span>`;
+
+    const handler = (zone, item) => {
+      if (zone.dataset.filled) return;
+      const val = item.dataset.value;
+      if (val === comp) {
+        sfxCorrect();
+        zone.dataset.filled = 'true';
+        zone.innerHTML = '';
+        zone.style.background = getBaseColors(val).bg;
+        zone.style.border = `2px solid ${getBaseColors(val).color}`;
+        zone.style.color = getBaseColors(val).color;
+        zone.style.fontFamily = 'var(--font-head)';
+        zone.style.fontWeight = '700';
+        zone.style.fontSize = '1rem';
+        zone.textContent = val;
+        zone.classList.add('correct');
+        item.classList.add('used');
+        STATE.xp += 10; STATE.levelCorrect++;
+        updateHUD(); saveProgress();
+        showToast(`✓ ${base}–${comp} pair!`, 'correct');
+        if (STATE.levelCorrect >= STATE.levelTotal) {
+          clearTimer(); sfxComplete();
+          showScienceExplainer(data.fact);
+          setTimeout(() => showLevelTransition(2, data), 1800);
+        }
+      } else {
+        sfxWrong();
+        zone.classList.add('incorrect');
+        setTimeout(() => zone.classList.remove('incorrect'), 600);
+        STATE.lives = Math.max(0,STATE.lives-1);
+        updateHUD();
+        showToast(`✗ ${base} pairs with ${comp}, not ${val}`, 'wrong');
+        if (STATE.lives <= 0) setTimeout(() => advanceLevel(), 1000);
+      }
+    };
+    dz._dropHandler = handler;
+    initDropZone(dz, handler);
+
+    row.appendChild(tBase);
+    row.appendChild(sep);
+    row.appendChild(dz);
+    strandDiv.appendChild(row);
+  });
+
+  body.appendChild(strandDiv);
+
+  // Build drag bank with all 4 bases (shuffled, multiple copies)
+  const bank = document.createElement('div');
+  bank.className = 'drag-bank mt-10';
+  bank.innerHTML = '<span style="font-family:var(--font-head);font-size:0.7rem;color:var(--grey);width:100%;margin-bottom:4px;letter-spacing:2px">BASES ▼</span>';
+  const bases = ['A','T','C','G'];
+  // generate enough items
+  const allBases = [];
+  seq.forEach(b => allBases.push(COMPLEMENT[b]));
+  allBases.sort(() => Math.random()-0.5);
+  allBases.forEach(base => {
+    const item = document.createElement('div');
+    item.className = `drag-item ${baseClass(base)}`;
+    item.dataset.value = base;
+    item.textContent = base;
+    initDragItem(item);
+    bank.appendChild(item);
+  });
+  body.appendChild(bank);
+}
+
+function getBaseColors(base) {
+  const map = {
+    A: { bg:'#1a3a1a', color:'#00ff88' },
+    T: { bg:'#3a1a1a', color:'#ff3366' },
+    C: { bg:'#1a1a3a', color:'#b040ff' },
+    G: { bg:'#2a2a1a', color:'#ffd600' }
+  };
+  return map[base] || { bg:'var(--bg-card)', color:'var(--cyan)' };
+}
+
+// ----------------------------------------------------------------
+// LEVEL 3: REPLICATION
+// ----------------------------------------------------------------
+function renderLevel3(body, data) {
+  const template = data.templates[Math.floor(Math.random()*data.templates.length)];
+  const complement = template.map(b => COMPLEMENT[b]);
+  // Reveal ~half the complement, hide rest
+  const hidden = complement.map((b,i) => i%2===1 ? null : b);
+  const toPlace = complement.filter((_,i) => i%2===1);
+  STATE.levelTotal = toPlace.length;
+
+  const container = document.createElement('div');
+  container.className = 'replication-container';
+
+  // Original (template) strand
+  const origDiv = document.createElement('div');
+  origDiv.className = 'replication-strand';
+  origDiv.innerHTML = `<div class="replication-label">5' TEMPLATE STRAND 3'</div>`;
+  const origRow = document.createElement('div');
+  origRow.className = 'replication-row';
+  template.forEach(base => {
+    const b = document.createElement('div');
+    b.className = 'replication-base';
+    b.style.background = getBaseColors(base).bg;
+    b.style.color = getBaseColors(base).color;
+    b.style.border = `2px solid ${getBaseColors(base).color}`;
+    b.style.fontFamily = 'var(--font-head)';
+    b.style.fontWeight = '700';
+    b.textContent = base;
+    origRow.appendChild(b);
+  });
+  origDiv.appendChild(origRow);
+  container.appendChild(origDiv);
+
+  // Arrow
+  const arrow = document.createElement('div');
+  arrow.className = 'replication-arrow';
+  arrow.innerHTML = '⬇ DNA Polymerase';
+  container.appendChild(arrow);
+
+  // New strand (partial)
+  const newDiv = document.createElement('div');
+  newDiv.className = 'replication-strand';
+  newDiv.innerHTML = `<div class="replication-label">3' NEW STRAND 5'</div>`;
+  const newRow = document.createElement('div');
+  newRow.className = 'replication-row';
+
+  hidden.forEach((base, i) => {
+    if (base !== null) {
+      // Already filled in
+      const b = document.createElement('div');
+      b.className = 'replication-base';
+      b.style.background = getBaseColors(base).bg;
+      b.style.color = getBaseColors(base).color;
+      b.style.border = `2px solid ${getBaseColors(base).color}`;
+      b.style.fontFamily = 'var(--font-head)';
+      b.style.fontWeight = '700';
+      b.textContent = base;
+      newRow.appendChild(b);
+    } else {
+      // Drop zone
+      const dz = document.createElement('div');
+      dz.className = 'drop-zone';
+      dz.style.width = '46px'; dz.style.height = '36px';
+      dz.dataset.target = complement[i];
+      const handler = (zone, item) => {
+        if (zone.dataset.filled) return;
+        const val = item.dataset.value;
+        if (val === complement[i]) {
+          sfxCorrect();
+          zone.dataset.filled = 'true';
+          zone.innerHTML = '';
+          const bc = getBaseColors(val);
+          Object.assign(zone.style, { background:bc.bg, color:bc.color, border:`2px solid ${bc.color}`,
+            fontFamily:'var(--font-head)', fontWeight:'700', fontSize:'0.9rem' });
+          zone.textContent = val;
+          zone.classList.add('correct');
+          item.classList.add('used');
+          STATE.xp += 10; STATE.levelCorrect++;
+          updateHUD(); saveProgress();
+          showToast('✓ Correct nucleotide!', 'correct');
+          if (STATE.levelCorrect >= STATE.levelTotal) {
+            clearTimer(); sfxComplete();
+            showScienceExplainer(data.fact);
+            setTimeout(() => showLevelTransition(3, data), 1800);
+          }
+        } else {
+          sfxWrong();
+          zone.classList.add('incorrect');
+          setTimeout(() => zone.classList.remove('incorrect'), 600);
+          STATE.lives = Math.max(0,STATE.lives-1);
+          updateHUD();
+          showToast(`✗ Wrong! ${template[i]} pairs with ${complement[i]}`, 'wrong');
+          if (STATE.lives <= 0) setTimeout(() => advanceLevel(), 1000);
+        }
+      };
+      dz._dropHandler = handler;
+      initDropZone(dz, handler);
+      newRow.appendChild(dz);
+    }
+  });
+
+  newDiv.appendChild(newRow);
+  container.appendChild(newDiv);
+  body.appendChild(container);
+
+  // Drag bank
+  const bank = document.createElement('div');
+  bank.className = 'drag-bank mt-10';
+  bank.innerHTML = '<span style="font-family:var(--font-head);font-size:0.7rem;color:var(--grey);width:100%;margin-bottom:4px;letter-spacing:2px">NUCLEOTIDES ▼</span>';
+  const shuffled = [...toPlace].sort(() => Math.random()-0.5);
+  shuffled.forEach(base => {
+    const item = document.createElement('div');
+    item.className = `drag-item ${baseClass(base)}`;
+    item.dataset.value = base;
+    item.textContent = base;
+    initDragItem(item);
+    bank.appendChild(item);
+  });
+  body.appendChild(bank);
+}
+
+// ----------------------------------------------------------------
+// LEVEL 4: MUTATION DETECTIVE
+// ----------------------------------------------------------------
+function renderLevel4(body, data) {
+  const mutations = [...data.mutations].sort(() => Math.random()-0.5);
+  STATE.levelTotal = mutations.length;
+
+  mutations.forEach((mut, idx) => {
+    const mutDiv = document.createElement('div');
+    mutDiv.style.marginBottom = '20px';
+    mutDiv.innerHTML = `<div style="font-family:var(--font-head);font-size:0.8rem;color:var(--cyan);letter-spacing:2px;margin-bottom:10px">CASE ${idx+1}</div>`;
+
+    const compare = document.createElement('div');
+    compare.className = 'mutation-compare';
+
+    // Original
+    const origWrap = document.createElement('div');
+    origWrap.className = 'mutation-strand-wrap';
+    origWrap.innerHTML = `<div class="mutation-strand-label">Original</div>`;
+    const origBases = document.createElement('div');
+    origBases.className = 'mutation-bases';
+    mut.original.forEach(base => {
+      const b = document.createElement('div');
+      b.className = 'mutation-base';
+      const bc = getBaseColors(base);
+      b.style.background = bc.bg; b.style.color = bc.color;
+      b.style.border = `2px solid ${bc.color}`;
+      b.style.fontFamily = 'var(--font-head)'; b.style.fontWeight = '700';
+      b.textContent = base;
+      origBases.appendChild(b);
+    });
+    origWrap.appendChild(origBases);
+    compare.appendChild(origWrap);
+
+    // Mutated
+    const mutWrap = document.createElement('div');
+    mutWrap.className = 'mutation-strand-wrap';
+    mutWrap.innerHTML = `<div class="mutation-strand-label">Mutated</div>`;
+    const mutBases = document.createElement('div');
+    mutBases.className = 'mutation-bases';
+    mut.mutated.forEach((base, i) => {
+      const b = document.createElement('div');
+      b.className = 'mutation-base';
+      const bc = getBaseColors(base);
+      b.style.background = bc.bg; b.style.color = bc.color;
+      b.style.border = `2px solid ${bc.color}`;
+      b.style.fontFamily = 'var(--font-head)'; b.style.fontWeight = '700';
+      if (i === mut.mutatedIdx) b.classList.add('highlight');
+      b.textContent = base;
+      mutBases.appendChild(b);
+    });
+    mutWrap.appendChild(mutBases);
+    compare.appendChild(mutWrap);
+
+    mutDiv.appendChild(compare);
+
+    // Drop zone for mutation type label
+    const dropRow = document.createElement('div');
+    dropRow.innerHTML = `<div style="font-family:var(--font-head);font-size:0.75rem;color:#8bafd0;margin-bottom:6px">Drag the mutation type below:</div>`;
+    const dz = document.createElement('div');
+    dz.className = 'drop-zone';
+    dz.style.width = '180px'; dz.style.height = '44px';
+    dz.dataset.target = mut.type;
+    dz.dataset.caseIdx = idx;
+    dz.innerHTML = `<span style="font-size:0.8rem">Drop label here</span>`;
+
+    const handler = (zone, item) => {
+      if (zone.dataset.filled) return;
+      const val = item.dataset.value;
+      if (val === mut.type) {
+        sfxCorrect();
+        zone.dataset.filled = 'true';
+        zone.innerHTML = `<span style="font-family:var(--font-head);font-size:0.85rem;color:var(--green);font-weight:700">${val.toUpperCase()}</span>`;
+        zone.classList.add('correct');
+        // show explanation
+        const exp = document.createElement('div');
+        exp.style.cssText = 'font-size:0.8rem;color:#8bafd0;margin-top:8px;padding:8px 12px;background:rgba(0,255,136,0.05);border:1px solid rgba(0,255,136,0.2);border-radius:8px;line-height:1.6';
+        exp.innerHTML = `💡 ${mut.explanation}`;
+        dropRow.appendChild(exp);
+        STATE.xp += 10; STATE.levelCorrect++;
+        updateHUD(); saveProgress();
+        showToast('✓ Mutation identified!', 'correct');
+        if (STATE.levelCorrect >= STATE.levelTotal) {
+          clearTimer(); sfxComplete();
+          showScienceExplainer(data.fact);
+          setTimeout(() => showLevelTransition(4, data), 2000);
+        }
+      } else {
+        sfxWrong();
+        zone.classList.add('incorrect');
+        setTimeout(() => zone.classList.remove('incorrect'), 600);
+        STATE.lives = Math.max(0, STATE.lives-1);
+        updateHUD();
+        showToast(`✗ Look more carefully at the difference`, 'wrong');
+        if (STATE.lives <= 0) setTimeout(() => advanceLevel(), 1000);
+      }
+    };
+    dz._dropHandler = handler;
+    initDropZone(dz, handler);
+    dropRow.appendChild(dz);
+    mutDiv.appendChild(dropRow);
+    body.appendChild(mutDiv);
+  });
+
+  // Drag bank: mutation type labels
+  const bank = document.createElement('div');
+  bank.className = 'drag-bank mt-10';
+  bank.innerHTML = '<span style="font-family:var(--font-head);font-size:0.7rem;color:var(--grey);width:100%;margin-bottom:4px;letter-spacing:2px">MUTATION TYPES ▼</span>';
+
+  const types = [
+    {id:'substitution', label:'SUBSTITUTION', color:'var(--yellow)'},
+    {id:'insertion', label:'INSERTION', color:'var(--cyan)'},
+    {id:'deletion', label:'DELETION', color:'var(--red)'}
+  ];
+
+  // We need enough labels for all mutation cases
+  mutations.forEach(mut => {
+    const t = types.find(x => x.id === mut.type);
+    const item = document.createElement('div');
+    item.className = 'drag-item drag-default';
+    item.style.borderColor = t.color;
+    item.style.color = t.color;
+    item.dataset.value = mut.type;
+    item.textContent = t.label;
+    initDragItem(item);
+    bank.appendChild(item);
+  });
+
+  body.appendChild(bank);
+}
+
+// ----------------------------------------------------------------
+// LEVEL 5: BUILD SEQUENCE
+// ----------------------------------------------------------------
+function renderLevel5(body, data) {
+  const seq = data.targetSequence;
+  const complement = seq.map(b => COMPLEMENT[b]);
+  STATE.levelTotal = seq.length;
+
+  // Objectives
+  const objDiv = document.createElement('div');
+  objDiv.className = 'build-objectives';
+  objDiv.id = 'build-objectives';
+  data.objectives.forEach(obj => {
+    const row = document.createElement('div');
+    row.className = 'build-obj';
+    row.innerHTML = `<div class="obj-check" id="obj-${obj.id}"></div><span>${obj.text}</span>`;
+    objDiv.appendChild(row);
+  });
+  body.appendChild(objDiv);
+
+  // Given sequence display
+  const givenDiv = document.createElement('div');
+  givenDiv.className = 'build-target';
+  givenDiv.innerHTML = `<div class="build-target-label">5' TEMPLATE STRAND 3' (given)</div>`;
+  const givenRow = document.createElement('div');
+  givenRow.className = 'build-sequence-row';
+  seq.forEach(base => {
+    const b = document.createElement('div');
+    b.className = 'replication-base';
+    const bc = getBaseColors(base);
+    b.style.background = bc.bg; b.style.color = bc.color;
+    b.style.border = `2px solid ${bc.color}`;
+    b.style.fontFamily = 'var(--font-head)'; b.style.fontWeight = '700';
+    b.textContent = base;
+    givenRow.appendChild(b);
+  });
+  givenDiv.appendChild(givenRow);
+  body.appendChild(givenDiv);
+
+  // Build area
+  const buildDiv = document.createElement('div');
+  buildDiv.className = 'build-target';
+  buildDiv.innerHTML = `<div class="build-target-label">3' YOUR COMPLEMENTARY STRAND 5' (build here)</div>`;
+  const buildRow = document.createElement('div');
+  buildRow.className = 'build-sequence-row';
+
+  let correctCount = 0;
+  complement.forEach((comp, i) => {
+    const dz = document.createElement('div');
+    dz.className = 'drop-zone build-slot';
+    dz.style.width = '50px'; dz.style.height = '44px';
+    dz.dataset.target = comp;
+    dz.dataset.position = i;
+
+    const handler = (zone, item) => {
+      if (zone.dataset.filled) return;
+      const val = item.dataset.value;
+      if (val === comp) {
+        sfxCorrect();
+        zone.dataset.filled = 'true';
+        const bc = getBaseColors(val);
+        zone.innerHTML = '';
+        zone.style.background = bc.bg;
+        zone.style.color = bc.color;
+        zone.style.border = `2px solid ${bc.color}`;
+        zone.style.fontFamily = 'var(--font-head)';
+        zone.style.fontWeight = '700';
+        zone.style.fontSize = '1rem';
+        zone.textContent = val;
+        zone.classList.add('correct');
+        item.classList.add('used');
+        STATE.xp += 15; STATE.levelCorrect++;
+        updateHUD(); saveProgress();
+        showToast('✓ Correct base placed!', 'correct');
+
+        if (STATE.levelCorrect >= STATE.levelTotal) {
+          // Check speed bonus
+          const elapsed = (Date.now() - STATE.levelStartTime) / 1000;
+          if (elapsed < 60) { STATE.xp += 30; updateHUD(); showToast('⚡ SPEED BONUS! +30 XP', 'correct'); }
+          // Check objectives
+          markObjective('complete');
+          markObjective('order');
+          if (elapsed < 90) markObjective('speed');
+          clearTimer(); sfxComplete();
+          showScienceExplainer(data.fact);
+          setTimeout(() => showLevelTransition(5, data), 2000);
+        }
+      } else {
+        sfxWrong();
+        zone.classList.add('incorrect');
+        setTimeout(() => zone.classList.remove('incorrect'), 600);
+        STATE.lives = Math.max(0, STATE.lives-1);
+        updateHUD();
+        showToast(`✗ ${seq[i]} pairs with ${comp}`, 'wrong');
+        if (STATE.lives <= 0) setTimeout(() => advanceLevel(), 1000);
+      }
+    };
+    dz._dropHandler = handler;
+    initDropZone(dz, handler);
+    buildRow.appendChild(dz);
+  });
+  buildDiv.appendChild(buildRow);
+  body.appendChild(buildDiv);
+
+  // Drag bank
+  const bank = document.createElement('div');
+  bank.className = 'drag-bank mt-10';
+  bank.innerHTML = '<span style="font-family:var(--font-head);font-size:0.7rem;color:var(--grey);width:100%;margin-bottom:4px;letter-spacing:2px">BASE POOL ▼</span>';
+  const shuffled = [...complement].sort(() => Math.random()-0.5);
+  shuffled.forEach(base => {
+    const item = document.createElement('div');
+    item.className = `drag-item ${baseClass(base)}`;
+    item.dataset.value = base;
+    item.textContent = base;
+    initDragItem(item);
+    bank.appendChild(item);
+  });
+  body.appendChild(bank);
+}
+
+function markObjective(id) {
+  const el = document.getElementById('obj-' + id);
+  if (el) { el.classList.add('done'); el.textContent = '✓'; }
+}
+
+// ----------------------------------------------------------------
+// HINT SYSTEM
+// ----------------------------------------------------------------
+function showHint() {
+  const data = GAME_DATA.levels[STATE.currentLevel-1];
+  const hp = document.getElementById('hint-panel');
+  if (STATE.hintUsed) {
+    hp.classList.toggle('visible');
+    return;
+  }
+  STATE.hintUsed = true;
+  STATE.xp = Math.max(0, STATE.xp - 5);
+  updateHUD();
+  hp.textContent = '💡 ' + data.hint;
+  hp.classList.add('visible');
+  showToast('Hint shown (−5 XP)', 'wrong');
+}
+
+// ----------------------------------------------------------------
+// SCIENCE EXPLAINER
+// ----------------------------------------------------------------
+function showScienceExplainer(fact) {
+  const el = document.getElementById('sci-explainer');
+  const txt = document.getElementById('sci-text');
+  if (el && txt) {
+    txt.textContent = fact;
+    el.classList.add('visible');
+  }
+}
+
+// ----------------------------------------------------------------
+// LEVEL TRANSITION MODAL
+// ----------------------------------------------------------------
+function showLevelTransition(levelNum, data) {
+  sfxLevelUp();
+  STATE.completedLevels.push(levelNum);
+  if (!STATE.badges.includes(data.badge)) STATE.badges.push(data.badge);
+  saveProgress();
+
+  const modal = document.getElementById('transition-modal');
+  const content = document.getElementById('transition-content');
+
+  const icons = ['🧬','🔬','🔄','🕵️','🏗️'];
+  const summaries = [
+    'DNA is a double helix made of nucleotides. Each nucleotide has a phosphate, sugar, and base.',
+    'Complementary base pairing (A–T, C–G) stabilises the double helix and enables replication.',
+    'DNA replication is semi-conservative: each daughter cell receives one original strand.',
+    'Mutations alter DNA sequence. Point mutations may cause substitution, insertion, or deletion.',
+    'The genetic code is stored in base sequences. A→T and C→G pairs encode all life on Earth.'
+  ];
+
+  content.innerHTML = `
+    <div class="transition-icon">${icons[levelNum-1]}</div>
+    <div class="transition-title">LEVEL ${levelNum} COMPLETE!</div>
+    <div class="transition-score">+${STATE.levelCorrect * 10} XP earned · Total: ${STATE.xp} XP</div>
+    <div class="transition-badge">🏅 ${data.badge}</div>
+    <div class="summary-facts">${summaries[levelNum-1]}</div>
+    ${levelNum < 5
+      ? `<button class="btn btn-primary" onclick="advanceLevel()">LEVEL ${levelNum+1} →</button>`
+      : `<button class="btn btn-primary" onclick="showCompletion()">🏆 FINISH!</button>`
+    }
+  `;
+
+  modal.classList.add('show');
+}
+
+// ----------------------------------------------------------------
+// ADVANCE / COMPLETE
+// ----------------------------------------------------------------
+function advanceLevel() {
+  document.getElementById('transition-modal').classList.remove('show');
+  if (STATE.currentLevel >= 5) { showCompletion(); return; }
+  STATE.currentLevel++;
+  STATE.lives = 3;
+  updateHUD();
+  renderLevel(STATE.currentLevel);
+}
+
+function showCompletion() {
+  document.getElementById('transition-modal').classList.remove('show');
+  clearTimer();
+  sfxComplete();
+  launchConfetti();
+
+  showScreen('complete-screen');
+
+  const totalTime = Math.round((Date.now() - STATE.levelStartTime)/1000);
+
+  // Final stats
+  document.getElementById('final-stats').innerHTML = `
+    <div class="final-stat-box"><div class="stat-val">${STATE.xp}</div><div class="stat-lbl">Total XP</div></div>
+    <div class="final-stat-box"><div class="stat-val">${STATE.badges.length}</div><div class="stat-lbl">Badges</div></div>
+    <div class="final-stat-box"><div class="stat-val">5/5</div><div class="stat-lbl">Levels</div></div>
+  `;
+
+  // Badges
+  const badgeColors = ['badge-cyan','badge-purple','badge-green','badge-gold','badge-gold'];
+  document.getElementById('cert-badges').innerHTML = STATE.badges.map((b,i) =>
+    `<div class="cert-badge ${badgeColors[i]||'badge-cyan'}">🏅 ${b}</div>`
+  ).join('');
+
+  // Concepts
+  const concepts = [
+    { icon:'🧬', text:'DNA is a double helix composed of nucleotide subunits with complementary base pairing.' },
+    { icon:'🔗', text:'Chargaff\'s Rules: Adenine pairs with Thymine; Cytosine pairs with Guanine.' },
+    { icon:'🔄', text:'Semi-conservative replication ensures each daughter cell receives one original strand.' },
+    { icon:'⚠️', text:'Point mutations (substitution, insertion, deletion) can alter protein function.' },
+    { icon:'🔬', text:'The sequence of bases in DNA encodes genetic information for all living organisms.' }
+  ];
+  document.getElementById('concepts-list').innerHTML = concepts.map(c =>
+    `<div class="concept-item"><span class="concept-icon">${c.icon}</span><span>${c.text}</span></div>`
+  ).join('');
+
+  saveProgress();
+}
+
+// ----------------------------------------------------------------
+// CONFETTI
+// ----------------------------------------------------------------
+function launchConfetti() {
+  const colors = ['#00e5ff','#b040ff','#00ff88','#ffd600','#ff3366'];
+  for (let i = 0; i < 80; i++) {
+    setTimeout(() => {
+      const c = document.createElement('div');
+      c.className = 'confetti-piece';
+      c.style.cssText = `
+        left:${Math.random()*100}vw;
+        background:${colors[Math.floor(Math.random()*colors.length)]};
+        --dur:${2+Math.random()*3}s;
+        animation-delay:${Math.random()*0.5}s;
+        border-radius:${Math.random()>0.5?'50%':'2px'};
+      `;
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 6000);
+    }, Math.random()*600);
+  }
+}
+
+// ----------------------------------------------------------------
+// INSTRUCTIONS MODAL
+// ----------------------------------------------------------------
+function openInstructions() {
+  document.getElementById('instructions-modal').classList.add('show');
+}
+function closeInstructions() {
+  document.getElementById('instructions-modal').classList.remove('show');
+}
+document.getElementById('instructions-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeInstructions();
+});
+
+// ----------------------------------------------------------------
+// INIT
+// ----------------------------------------------------------------
+initBackground();
+
+// Click outside transition modal does nothing (must click button)
+document.getElementById('transition-modal').addEventListener('click', e => {
+  // intentionally empty — user must use buttons
+});
+
+</script>
+</body>
+</html>
